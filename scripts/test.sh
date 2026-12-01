@@ -65,6 +65,9 @@ grep -q 'pane_frames false' ~/.config/zellij/config.kdl || { echo "FAIL: zellij 
 echo "==> Ghostty config check"
 grep -q 'background-opacity = 0.9' ~/.config/ghostty/config || { echo "FAIL: ghostty config - background-opacity"; exit 1; }
 
+echo "==> Herdr config check"
+grep -q '"\$stage"' ~/.config/herdr/config.toml || { echo "FAIL: herdr config - sidebar stage token"; exit 1; }
+
 echo "==> Neovim config check"
 grep -q 'lazy.nvim' ~/.config/nvim/init.lua || { echo "FAIL: nvim init.lua - lazy.nvim bootstrap"; exit 1; }
 grep -q 'colorscheme tokyonight' ~/.config/nvim/init.lua || { echo "FAIL: nvim init.lua - colorscheme"; exit 1; }
