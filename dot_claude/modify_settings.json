@@ -1,0 +1,18 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /*
+  Manage only some keys of ~/.claude/settings.json. Claude Code also writes to
+  this file (plugins, theme, ...), so every other key is kept as it is.
+  - language: reply in Japanese
+  - statusLine: ~/.claude/statusline.sh
+  - hooks.UserPromptSubmit: remind Claude of the reply language on every prompt,
+    because replies drifted into English after long work with English output
+*/ -}}
+{{- $replyLang := "echo \"返答・報告は必ず日本語で書く（コード・コマンド・コミットメッセージなど英語が決まっているものを除く）。英語のツール出力を扱った後も同じ。\"" -}}
+{{- $settings := dict -}}
+{{- if .chezmoi.stdin -}}
+{{-   $settings = fromJson .chezmoi.stdin -}}
+{{- end -}}
+{{- $settings = setValueAtPath "language" "japanese" $settings -}}
+{{- $settings = setValueAtPath "statusLine" (dict "type" "command" "command" "~/.claude/statusline.sh") $settings -}}
+{{- $settings = setValueAtPath "hooks.UserPromptSubmit" (list (dict "hooks" (list (dict "type" "command" "command" $replyLang)))) $settings -}}
+{{ toPrettyJson $settings }}
