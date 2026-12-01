@@ -80,6 +80,12 @@ position = "bottom-right"
 # avoid missing-file warnings across platforms.
 enabled = false
 
+[ui.sidebar.spaces]
+# Show the work stage that the Claude Code /worktree skill reports as the
+# workspace metadata token "stage" next to the branch. Setting rows replaces
+# the defaults, so the default rows are kept and $stage is appended.
+rows = [["state_icon", "workspace"], ["branch", "git_status", "$stage"]]
+
 [advanced]
 scrollback_limit_bytes = 10485760
 
