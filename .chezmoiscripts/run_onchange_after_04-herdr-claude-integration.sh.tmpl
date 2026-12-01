@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euo pipefail
+
+# Install herdr's Claude Code integration so Claude panes resume their
+# conversations after a herdr server restart. herdr owns the hook script,
+# so run its installer instead of copying the script here.
+# Re-run when herdr is upgraded: {{ include "dot_config/tomei/common-tools.cue" | regexFind "herdrdev/herdr\", version: \"[^\"]+\"" }}
+
+if ! command -v herdr &>/dev/null; then
+    echo "WARN: herdr not found, skipping"
+    exit 0
+fi
+
+herdr integration install claude
