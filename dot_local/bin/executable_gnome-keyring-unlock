@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Unlock the running gnome-keyring daemon with the password on stdin.
+
+gnome-keyring-daemon has no option to unlock a daemon that is already running,
+so this sends the password to its control socket, as pam_gnome_keyring does.
+Exit status: 0 unlocked, 1 wrong password, 2 other failure.
+"""
+import os
+import socket
+import struct
+import sys
+
+PROG = "gnome-keyring-unlock"
+OP_UNLOCK = 1
+RESULT_OK, RESULT_DENIED = 0, 1
+
+
+def control_socket():
+    directory = os.environ.get("GNOME_KEYRING_CONTROL") or os.path.join(
+        os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "keyring")
+    return os.path.join(directory, "control")
+
+
+def unlock(password):
+    """Send the unlock request and return the daemon's result code."""
+    body = struct.pack(">II", OP_UNLOCK, len(password)) + password
+    request = struct.pack(">I", 4 + len(body)) + body
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(control_socket())
+        s.sendall(b"\0" + request)  # a credentials byte, then the request
+        response = s.recv(8, socket.MSG_WAITALL)
+    if len(response) != 8:
+        raise OSError("short response from the daemon")
+    return struct.unpack(">II", response)[1]
+
+
+def main():
+    try:
+        result = unlock(sys.stdin.buffer.read())
+    except (FileNotFoundError, ConnectionRefusedError):
+        print(f"{PROG}: no daemon at {control_socket()}", file=sys.stderr)
+        return 2
+    except OSError as e:
+        print(f"{PROG}: {e}", file=sys.stderr)
+        return 2
+    if result == RESULT_OK:
+        print(f"{PROG}: unlocked", file=sys.stderr)
+        return 0
+    if result == RESULT_DENIED:
+        print(f"{PROG}: wrong password", file=sys.stderr)
+        return 1
+    print(f"{PROG}: the daemon failed (result {result})", file=sys.stderr)
+    return 2
+
+
+sys.exit(main())

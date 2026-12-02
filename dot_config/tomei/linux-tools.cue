@@ -133,6 +133,19 @@ base: {
 	}
 }
 
+// keyring: gnome-keyring as the Secret Service on headless machines, so that
+// tokens are not stored in plain text. secret-tool (libsecret-tools) reads and
+// writes the secrets. keyring_unlock (fish) unlocks the login keyring.
+keyring: {
+	apiVersion: "tomei.terassyi.net/v1beta1"
+	kind:       "SystemPackageSet"
+	metadata: name: "keyring"
+	spec: {
+		installerRef: "apt"
+		packages: ["gnome-keyring", "libsecret-tools"]
+	}
+}
+
 // common-build: general build toolchain shared across languages.
 // mold is a fast linker (ELF/Linux only) usable by gcc/clang for C/C++/Rust.
 commonBuild: {
