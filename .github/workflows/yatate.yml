@@ -29,6 +29,8 @@ jobs:
         run: |
           chezmoi init --source=. --no-tty
           find . -name "*.fish" -print0 | xargs -0 -I{} fish -n "{}"
+      - name: Test gh shim
+        run: bash scripts/test-gh-shim.sh
 
   test:
     needs: validate

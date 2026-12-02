@@ -27,6 +27,7 @@ files=(
     ~/.config/fish/functions/clone.fish
     ~/.config/fish/functions/sk_history.fish
     ~/.local/bin/gnome-keyring-unlock
+    ~/.local/share/gh-shim/bin/gh
     ~/.config/zellij/config.kdl
     ~/.config/ghostty/config
     ~/.config/nvim/init.lua
