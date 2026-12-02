@@ -26,6 +26,7 @@ files=(
     ~/.config/fish/conf.d/zoxide.fish
     ~/.config/fish/functions/clone.fish
     ~/.config/fish/functions/sk_history.fish
+    ~/.local/bin/gnome-keyring-unlock
     ~/.config/zellij/config.kdl
     ~/.config/ghostty/config
     ~/.config/nvim/init.lua
@@ -47,7 +48,7 @@ echo "==> Fish syntax check"
 fish -n ~/.config/fish/config.fish
 
 echo "==> Fish function autoload check"
-functions=(clone sk_history sk_bat sk_zoxide sk_zoxide_gh sk_code_repo gh_release)
+functions=(clone sk_history sk_bat sk_zoxide sk_zoxide_gh sk_code_repo gh_release keyring_unlock)
 for fn in "${functions[@]}"; do
     fish -c "functions -q $fn" || { echo "FAIL: function $fn not found"; exit 1; }
 done
