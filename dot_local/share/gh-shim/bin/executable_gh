@@ -1,0 +1,132 @@
+#!/bin/bash
+# gh shim. In Claude Code sessions (CLAUDECODE=1), run gh with the fine-grained token for the
+# owner of the target repository, read from gnome-keyring:
+#   secret-tool lookup service gh-shim owner <owner>
+# Owners without a token, and unknown owners, get the public read-only token (owner "_public").
+# It also answers `gh auth git-credential`, so git gets the same tokens.
+# Outside Claude Code, it runs the real gh as is.
+set -euo pipefail
+
+prog=gh-shim
+self_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+
+die() {
+    echo "$prog: $*" >&2
+    exit 1
+}
+
+# Run the first gh in PATH other than this shim.
+exec_real_gh() {
+    local dir IFS=:
+    for dir in $PATH; do
+        if [ "$dir" != "$self_dir" ] && [ -x "$dir/gh" ]; then
+            exec "$dir/gh" "$@"
+        fi
+    done
+    die "gh not found in PATH"
+}
+
+# Print the owner of OWNER/REPO, OWNER, or https://github.com/OWNER/...
+owner_of() {
+    local v=${1#https://github.com/}
+    echo "${v%%/*}"
+}
+
+# Print the owner named in the gh arguments, if any.
+owner_in_args() {
+    local search=false prev='' a
+    [ "${1:-}" = search ] && search=true
+    for a in "$@"; do
+        case $prev in
+        -R | --repo | --owner) owner_of "$a"; return ;;
+        # Free text and expressions may contain URLs or "user:..." that are not the target.
+        -b | --body | -t | --title | -m | --message | -q | --jq | --template | \
+            -f | -F | --field | --raw-field | -H | --header)
+            prev=''
+            continue
+            ;;
+        esac
+        case $a in
+        --repo=* | --owner=*) owner_of "${a#*=}"; return ;;
+        https://github.com/*) owner_of "$a"; return ;;
+        repos/*/* | orgs/* | users/* | /repos/*/* | /orgs/* | /users/*)
+            a=${a#/}
+            owner_of "${a#*/}"
+            return
+            ;;
+        esac
+        if $search && [[ $a =~ (^|[[:space:]])(repo|org|user|owner):([A-Za-z0-9_.-]+) ]]; then
+            echo "${BASH_REMATCH[3]}"
+            return
+        fi
+        prev=$a
+    done
+}
+
+# Print the owner of GH_REPO or of the origin of the current repository, if any.
+owner_in_context() {
+    if [ -n "${GH_REPO:-}" ]; then
+        owner_of "${GH_REPO#*github.com/}"
+        return
+    fi
+    local url
+    url=$(git remote get-url origin 2>/dev/null) || return 0
+    if [[ $url =~ github\.com[:/]([A-Za-z0-9_.-]+)/ ]]; then
+        echo "${BASH_REMATCH[1]}"
+    fi
+}
+
+# Print the token for the owner, or else the public token.
+token_for() {
+    local owner token
+    for owner in ${1:+"$1"} _public; do
+        if token=$(secret-tool lookup service gh-shim owner "$owner" 2>/dev/null) && [ -n "$token" ]; then
+            echo "$token"
+            return
+        fi
+    done
+    die "no token in gnome-keyring. Run keyring_unlock if the keyring is locked"
+}
+
+# git credential helper: give the token of the owner in the URL path (needs credential.useHttpPath).
+git_credential() {
+    [ "${1:-}" = get ] || return 0
+    local key value host='' path='' token
+    while IFS='=' read -r key value && [ -n "$key" ]; do
+        case $key in
+        host) host=$value ;;
+        path) path=$value ;;
+        esac
+    done
+    [ "$host" = github.com ] || return 0
+    token=$(token_for "$(owner_of "$path")")
+    printf 'username=x-access-token\npassword=%s\n' "$token"
+}
+
+main() {
+    if [ "${CLAUDECODE:-}" != 1 ]; then
+        exec_real_gh "$@"
+    fi
+
+    if [ "${1:-}" = auth ]; then
+        case ${2:-} in
+        git-credential) git_credential "${3:-}"; exit ;;
+        login | logout | refresh | setup-git | switch) die "gh auth $2 is not allowed in Claude Code" ;;
+        esac
+    fi
+
+    local owner token
+    owner=$(owner_in_args "$@")
+    if [ -z "$owner" ] && [ "${1:-}" = search ]; then
+        # gh search does not look at the current repository.
+        echo "$prog: no owner in the search, so it covers public repositories only. Add --owner or repo:OWNER/REPO" >&2
+    elif [ -z "$owner" ]; then
+        owner=$(owner_in_context)
+    fi
+    token=$(token_for "$owner")
+    unset GITHUB_TOKEN
+    export GH_TOKEN=$token
+    exec_real_gh "$@"
+}
+
+main "$@"

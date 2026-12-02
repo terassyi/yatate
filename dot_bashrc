@@ -10,3 +10,6 @@ fi
 if [ -d "$HOME/.rd/bin" ]; then
     export PATH="$HOME/.rd/bin:$PATH"
 fi
+
+# gh-shim comes first, so that Claude Code sessions run gh with fine-grained tokens.
+export PATH="$HOME/.local/share/gh-shim/bin:$PATH"
