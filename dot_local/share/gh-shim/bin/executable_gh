@@ -4,7 +4,7 @@
 #   secret-tool lookup service gh-shim owner <owner>
 # Owners without a token, and unknown owners, get the public read-only token (owner "_public").
 # It also answers `gh auth git-credential`, so git gets the same tokens.
-# Outside Claude Code, it runs the real gh as is.
+# Outside Claude Code, it runs the real gh as is. ~/.bashrc puts it in PATH only in Claude Code.
 set -euo pipefail
 
 prog=gh-shim
@@ -15,15 +15,14 @@ die() {
     exit 1
 }
 
-# Run the first gh in PATH other than this shim.
+# Run the real gh with this shim removed from PATH, so that wrappers that look up gh in PATH
+# (such as the aqua proxy) do not run this shim again.
 exec_real_gh() {
-    local dir IFS=:
-    for dir in $PATH; do
-        if [ "$dir" != "$self_dir" ] && [ -x "$dir/gh" ]; then
-            exec "$dir/gh" "$@"
-        fi
-    done
-    die "gh not found in PATH"
+    # The shim is still reached, e.g. through PATH spelled otherwise: stop rather than loop.
+    [ -z "${GH_SHIM_ACTIVE:-}" ] || die "gh-shim ran itself again. Check PATH"
+    export GH_SHIM_ACTIVE=1
+    PATH=${PATH//"$self_dir:"/}
+    exec gh "$@"
 }
 
 # Print the owner of OWNER/REPO, OWNER, or https://github.com/OWNER/...
@@ -61,6 +60,22 @@ owner_in_args() {
         fi
         prev=$a
     done
+}
+
+# Print the owner given as the first argument of `gh repo <subcommand>`, if any:
+# OWNER/REPO for the subcommands on a repository, OWNER for `repo list`.
+# Only the argument right after the subcommand is looked at, since flags may take values.
+owner_in_repo_command() {
+    [ "${1:-}" = repo ] || return 0
+    local arg=${3:-}
+    case $arg in -* | '') return 0 ;; esac
+    case ${2:-} in
+    view | clone | fork | archive | unarchive | edit | delete | set-default | sync)
+        [[ $arg == */* ]] && owner_of "$arg"
+        ;;
+    list) echo "$arg" ;;
+    esac
+    return 0
 }
 
 # Print the owner of GH_REPO or of the origin of the current repository, if any.
@@ -117,6 +132,7 @@ main() {
 
     local owner token
     owner=$(owner_in_args "$@")
+    [ -n "$owner" ] || owner=$(owner_in_repo_command "$@")
     if [ -z "$owner" ] && [ "${1:-}" = search ]; then
         # gh search does not look at the current repository.
         echo "$prog: no owner in the search, so it covers public repositories only. Add --owner or repo:OWNER/REPO" >&2

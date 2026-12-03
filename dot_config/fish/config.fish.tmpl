@@ -30,9 +30,6 @@ if test -d /nix
     fish_add_path $HOME/.nix-profile/bin
 end
 
-# gh-shim comes first, so that Claude Code sessions run gh with fine-grained tokens.
-fish_add_path --path --move $HOME/.local/share/gh-shim/bin
-
 # --- SSH Agent ---
 
 # Pin the socket with -a so every shell reuses one agent. `eval (ssh-agent -c)`

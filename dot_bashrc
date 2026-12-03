@@ -11,5 +11,8 @@ if [ -d "$HOME/.rd/bin" ]; then
     export PATH="$HOME/.rd/bin:$PATH"
 fi
 
-# gh-shim comes first, so that Claude Code sessions run gh with fine-grained tokens.
-export PATH="$HOME/.local/share/gh-shim/bin:$PATH"
+# In Claude Code sessions, gh-shim comes first, so that gh runs with fine-grained tokens.
+# Claude Code runs commands in bash, so fish does not need this.
+if [ "${CLAUDECODE:-}" = 1 ]; then
+    export PATH="$HOME/.local/share/gh-shim/bin:$PATH"
+fi
