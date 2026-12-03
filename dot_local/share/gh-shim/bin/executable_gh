@@ -4,7 +4,7 @@
 #   secret-tool lookup service gh-shim owner <owner>
 # Owners without a token, and unknown owners, get the public read-only token (owner "_public").
 # It also answers `gh auth git-credential`, so git gets the same tokens.
-# Outside Claude Code, it runs the real gh as is. ~/.bashrc puts it in PATH only in Claude Code.
+# Outside Claude Code, it runs the real gh as is. The fish function claude puts it in PATH.
 set -euo pipefail
 
 prog=gh-shim
