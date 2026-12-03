@@ -63,6 +63,22 @@ owner_in_args() {
     done
 }
 
+# Print the owner given as the first argument of `gh repo <subcommand>`, if any:
+# OWNER/REPO for the subcommands on a repository, OWNER for `repo list`.
+# Only the argument right after the subcommand is looked at, since flags may take values.
+owner_in_repo_command() {
+    [ "${1:-}" = repo ] || return 0
+    local arg=${3:-}
+    case $arg in -* | '') return 0 ;; esac
+    case ${2:-} in
+    view | clone | fork | archive | unarchive | edit | delete | set-default | sync)
+        [[ $arg == */* ]] && owner_of "$arg"
+        ;;
+    list) echo "$arg" ;;
+    esac
+    return 0
+}
+
 # Print the owner of GH_REPO or of the origin of the current repository, if any.
 owner_in_context() {
     if [ -n "${GH_REPO:-}" ]; then
@@ -117,6 +133,7 @@ main() {
 
     local owner token
     owner=$(owner_in_args "$@")
+    [ -n "$owner" ] || owner=$(owner_in_repo_command "$@")
     if [ -z "$owner" ] && [ "${1:-}" = search ]; then
         # gh search does not look at the current repository.
         echo "$prog: no owner in the search, so it covers public repositories only. Add --owner or repo:OWNER/REPO" >&2

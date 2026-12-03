@@ -93,6 +93,16 @@ run "$TMP/no-repo" CLAUDECODE=1 -- pr comment 1 --body https://github.com/cilium
 expect "URLs in a body are not owners" token_is tok-terassyi
 run "$TMP/no-repo" CLAUDECODE=1 -- api repos/cybozu/x/pulls --jq '.[] | select(.user.login == "y")'
 expect "values of --jq are skipped" token_is tok-cybozu
+run "$TMP/https-repo" CLAUDECODE=1 -- repo view terassyi/tomei --json name
+expect "repo view owner/repo" token_is tok-terassyi
+run "$TMP/https-repo" CLAUDECODE=1 -- repo clone cybozu/neco
+expect "repo clone owner/repo" token_is tok-cybozu
+run "$TMP/https-repo" CLAUDECODE=1 -- repo list terassyi --limit 5
+expect "repo list owner" token_is tok-terassyi
+run "$TMP/https-repo" CLAUDECODE=1 -- repo clone coil
+expect "repo clone without an owner uses the current repository" token_is tok-cybozu-go
+run "$TMP/https-repo" CLAUDECODE=1 -- repo view --json name
+expect "repo view without a repository uses the current repository" token_is tok-cybozu-go
 
 echo "# Owner from the context"
 run "$TMP/no-repo" CLAUDECODE=1 GH_REPO=cybozu/neco -- pr list
