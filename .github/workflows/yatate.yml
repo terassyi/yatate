@@ -31,6 +31,8 @@ jobs:
           find . -name "*.fish" -print0 | xargs -0 -I{} fish -n "{}"
       - name: Test gh shim
         run: bash scripts/test-gh-shim.sh
+      - name: Test Claude Code guards
+        run: bash scripts/test-claude-guards.sh
 
   test:
     needs: validate
