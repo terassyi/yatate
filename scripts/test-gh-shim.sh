@@ -8,9 +8,20 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# The shim as deployed: <shim dir>/gh, placed before the real gh in PATH.
-mkdir -p "$TMP/shim" "$TMP/bin" "$TMP/real" "$TMP/home" "$TMP/no-repo"
+# The shim as deployed: <shim dir>/gh, first in PATH, before a wrapper and the real gh.
+mkdir -p "$TMP/shim" "$TMP/aqua" "$TMP/bin" "$TMP/real" "$TMP/home" "$TMP/no-repo"
 install -m 755 "$ROOT/dot_local/share/gh-shim/bin/executable_gh" "$TMP/shim/gh"
+ln -s shim "$TMP/shim-link"
+# A wrapper like the aqua proxy: it runs the first gh in PATH other than itself.
+cat >"$TMP/aqua/gh" <<'EOF2'
+#!/bin/bash
+self=$(cd "$(dirname "$0")" && pwd)
+IFS=:
+for dir in $PATH; do
+    [ "$dir" != "$self" ] && [ -x "$dir/gh" ] && exec "$dir/gh" "$@"
+done
+exit 127
+EOF2
 # The real gh prints the token it got and its arguments.
 cat >"$TMP/real/gh" <<'EOF'
 #!/bin/bash
@@ -21,7 +32,7 @@ cat >"$TMP/bin/secret-tool" <<'EOF'
 #!/bin/bash
 [ "$1" = lookup ] && [ -f "${KEYRING:-/nonexistent}/$5" ] && cat "$KEYRING/$5"
 EOF
-chmod +x "$TMP/real/gh" "$TMP/bin/secret-tool"
+chmod +x "$TMP/real/gh" "$TMP/bin/secret-tool" "$TMP/aqua/gh"
 
 KEYRING="$TMP/keyring"
 mkdir -p "$KEYRING"
@@ -34,7 +45,7 @@ git init -q "$TMP/https-repo" && git -C "$TMP/https-repo" remote add origin http
 git init -q "$TMP/ssh-repo" && git -C "$TMP/ssh-repo" remote add origin git@github.com:terassyi/yatate.git
 
 # run <dir> [VAR=value...] -- <gh args...>: run the shim in <dir>, with $input on stdin.
-# Sets out, err and status.
+# Sets out, err and status. The timeout stops a shim that ends up running itself.
 input=''
 run() {
     local dir=$1 envs=()
@@ -42,8 +53,8 @@ run() {
     while [ "$1" != -- ]; do envs+=("$1"); shift; done
     shift
     set +e
-    out=$(printf '%b' "$input" | (cd "$dir" && env -i HOME="$TMP/home" KEYRING="$KEYRING" \
-        PATH="$TMP/shim:$TMP/bin:$TMP/real:/usr/bin:/bin" "${envs[@]}" gh "$@") 2>"$TMP/stderr")
+    out=$(printf '%b' "$input" | (cd "$dir" && timeout 10 env -i HOME="$TMP/home" KEYRING="$KEYRING" \
+        PATH="$TMP/shim:$TMP/aqua:$TMP/bin:$TMP/real:/usr/bin:/bin" "${envs[@]}" gh "$@") 2>"$TMP/stderr")
     status=$?
     set -e
     err=$(cat "$TMP/stderr")
@@ -71,6 +82,25 @@ run "$TMP/no-repo" -- pr view 1 -R cybozu-go/coil
 expect "no token is set" token_is '<none>'
 run "$TMP/no-repo" GH_TOKEN=mine -- pr view 1
 expect "GH_TOKEN is kept" token_is mine
+
+echo "# Only Claude Code sessions get the shim in PATH (~/.bashrc)"
+bashrc_path() { # bashrc_path [VAR=value...]: PATH after sourcing dot_bashrc. Sets out.
+    # shellcheck disable=SC2016 # expanded by the inner bash
+    out=$(env -i HOME="$TMP/home" "$@" bash -c 'source "$1"; echo "$PATH"' _ "$ROOT/dot_bashrc")
+    status=$? err=''
+}
+out_starts() { [[ $out == "$1"* ]]; }
+out_lacks() { [[ $out != *"$1"* ]]; }
+bashrc_path CLAUDECODE=1
+expect "in Claude Code, the shim comes first" out_starts "$TMP/home/.local/share/gh-shim/bin:"
+bashrc_path
+expect "outside Claude Code, the shim is not in PATH" out_lacks gh-shim
+
+echo "# The shim does not run itself again"
+run "$TMP/no-repo" CLAUDECODE=1 -- pr view 1 -R cybozu-go/coil
+expect "a wrapper that looks up gh in PATH reaches the real gh" token_is tok-cybozu-go
+run "$TMP/no-repo" PATH="$TMP/shim:$TMP/shim-link:$TMP/aqua:$TMP/bin:$TMP/real:/usr/bin:/bin" -- --version
+expect "the shim reached again stops with an error" err_has "gh-shim ran itself again"
 
 echo "# Owner from the arguments"
 run "$TMP/no-repo" CLAUDECODE=1 -- pr view 1 -R cybozu-go/coil
