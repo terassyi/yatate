@@ -73,6 +73,8 @@ expect() { # expect <name> <predicate...>
 }
 token_is() { [[ $out == "token=$1 "* ]]; }
 out_is() { [ "$out" = "$1" ]; }
+out_starts() { [[ $out == "$1"* ]]; }
+out_lacks() { [[ $out != *"$1"* ]]; }
 err_has() { [[ $err == *"$1"* ]]; }
 refused() { [ "$status" -ne 0 ] && [ -z "$out" ]; }
 silent() { [ "$status" -eq 0 ] && [ -z "$out" ]; }
@@ -83,18 +85,22 @@ expect "no token is set" token_is '<none>'
 run "$TMP/no-repo" GH_TOKEN=mine -- pr view 1
 expect "GH_TOKEN is kept" token_is mine
 
-echo "# Only Claude Code sessions get the shim in PATH (~/.bashrc)"
-bashrc_path() { # bashrc_path [VAR=value...]: PATH after sourcing dot_bashrc. Sets out.
-    # shellcheck disable=SC2016 # expanded by the inner bash
-    out=$(env -i HOME="$TMP/home" "$@" bash -c 'source "$1"; echo "$PATH"' _ "$ROOT/dot_bashrc")
-    status=$? err=''
-}
-out_starts() { [[ $out == "$1"* ]]; }
-out_lacks() { [[ $out != *"$1"* ]]; }
-bashrc_path CLAUDECODE=1
-expect "in Claude Code, the shim comes first" out_starts "$TMP/home/.local/share/gh-shim/bin:"
-bashrc_path
-expect "outside Claude Code, the shim is not in PATH" out_lacks gh-shim
+echo "# Only Claude Code gets the shim in PATH (fish function claude)"
+# A fake claude prints the PATH it got; then the calling fish prints its own PATH.
+mkdir -p "$TMP/claude-bin"
+# shellcheck disable=SC2016 # expanded by the fake claude
+printf '#!/bin/sh\necho "$PATH"\n' >"$TMP/claude-bin/claude"
+chmod +x "$TMP/claude-bin/claude"
+set +e
+# shellcheck disable=SC2016 # expanded by fish
+claude_path=$(env -i HOME="$TMP/home" PATH="$TMP/claude-bin:/usr/bin:/bin" fish --no-config -c \
+    'source $argv[1]; claude; string join : $PATH' "$ROOT/dot_config/fish/functions/claude.fish")
+status=$? err=''
+set -e
+out=$(head -n 1 <<<"$claude_path")
+expect "claude runs with the shim first" out_starts "$TMP/home/.local/share/gh-shim/bin:"
+out=$(tail -n 1 <<<"$claude_path")
+expect "the shell that ran claude does not get the shim" out_lacks gh-shim
 
 echo "# The shim does not run itself again"
 run "$TMP/no-repo" CLAUDECODE=1 -- pr view 1 -R cybozu-go/coil
