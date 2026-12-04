@@ -16,13 +16,11 @@ rustRuntime: rust.#RustRuntime & {
 	spec: version: "stable"
 }
 
-// pnpm is held on the 10.x line: pnpm 11+ moved pnpm/pnpx/node and global
-// bins under $PNPM_HOME/bin/, but node.#PnpmRuntime (tomei cuemodule v0.2.1,
-// same on upstream main) hardcodes $PNPM_HOME/pnpm for install/check/binDir,
-// so `tomei apply` fails with "pnpm: not found" on 11+. Bump once the preset
-// supports the bin/ layout.
+// node.#PnpmRuntime supports the pnpm 11+ layout since tomei cuemodule v0.3.0
+// (terassyi/tomei#304): pnpm, pnpx, node and global bins stay under
+// $PNPM_HOME for every pnpm version, so 10.x -> 12.x needs no migration.
 pnpmRuntime: node.#PnpmRuntime & {
-	spec: version: "10.34.7"
+	spec: version: "12.24.0"
 }
 
 uvRuntime: python.#UvRuntime & {
