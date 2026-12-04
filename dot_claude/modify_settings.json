@@ -9,12 +9,17 @@
   - permissions.deny / permissions.ask: guards that hold in every repository.
     Pushes, merges, lost work and sudo are left to the person. Each git rule
     also has a form with git -C, since Claude passes the directory that way
-  - permissions.allow: removing a herdr worktree after the work is done. herdr
-    refuses a worktree with modified or untracked files unless --force is
-    given, so --force asks. The entries are added to the allow list Claude
-    Code keeps there
-  - hooks.PreToolUse: ~/.claude/hooks/checkout-guard.sh stops git commands that
-    change the state of a main checkout (work happens in herdr worktrees)
+  - permissions.allow: operations that cannot lose work, so Claude runs them
+    without a prompt. The entries are added to the allow list Claude Code
+    keeps there
+    - herdr worktree remove: herdr refuses a worktree with modified or
+      untracked files unless --force is given, so --force asks
+    - reading herdr workspaces and creating herdr worktrees: herdr-guard.sh
+      checks where a worktree is bound
+  - hooks.PreToolUse:
+    - ~/.claude/hooks/checkout-guard.sh stops git commands that change the
+      state of a main checkout (work happens in herdr worktrees)
+    - ~/.claude/hooks/herdr-guard.sh keeps the rules in ~/.claude/rules/herdr.md
 */ -}}
 {{- $replyLang := "echo \"返答・報告は必ず日本語で書く（コード・コマンド・コミットメッセージなど英語が決まっているものを除く）。英語のツール出力を扱った後も同じ。\"" -}}
 {{- $deny := list
@@ -33,8 +38,14 @@
       "Bash(git branch -d:*)" "Bash(git -C * branch -d*)"
       "Bash(herdr worktree remove*--force*)"
       "Bash(rm:*)" -}}
-{{- $allow := list "Bash(herdr worktree remove:*)" -}}
-{{- $checkoutGuard := dict "matcher" "Bash" "hooks" (list (dict "type" "command" "command" "~/.claude/hooks/checkout-guard.sh" "timeout" 10)) -}}
+{{- $allow := list
+      "Bash(herdr worktree remove:*)"
+      "Bash(herdr worktree create:*)" "Bash(herdr worktree list:*)"
+      "Bash(herdr workspace list:*)" "Bash(herdr workspace get:*)" -}}
+{{- $guards := list
+      (dict "type" "command" "command" "~/.claude/hooks/checkout-guard.sh" "timeout" 10)
+      (dict "type" "command" "command" "~/.claude/hooks/herdr-guard.sh" "timeout" 10) -}}
+{{- $preToolUse := dict "matcher" "Bash" "hooks" $guards -}}
 {{- $settings := dict -}}
 {{- if .chezmoi.stdin -}}
 {{-   $settings = fromJson .chezmoi.stdin -}}
@@ -45,5 +56,5 @@
 {{- $settings = setValueAtPath "permissions.deny" $deny $settings -}}
 {{- $settings = setValueAtPath "permissions.ask" $ask $settings -}}
 {{- $settings = setValueAtPath "permissions.allow" (concat (dig "permissions" "allow" (list) $settings) $allow | uniq) $settings -}}
-{{- $settings = setValueAtPath "hooks.PreToolUse" (list $checkoutGuard) $settings -}}
+{{- $settings = setValueAtPath "hooks.PreToolUse" (list $preToolUse) $settings -}}
 {{ toPrettyJson $settings }}

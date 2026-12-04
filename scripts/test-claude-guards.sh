@@ -40,14 +40,18 @@ check "settings: push, clean, reset --hard, branch -D and sudo are denied" \
       "Bash(git reset --hard:*)", "Bash(git branch -D:*)", "Bash(sudo:*)"))] | length == 6'
 check "settings: rebase, stash, reset and rm ask" \
     '[.permissions.ask[] | select(IN("Bash(git rebase:*)", "Bash(git -C * stash*)", "Bash(git reset:*)", "Bash(rm:*)"))] | length == 4'
-check "settings: the checkout guard runs before Bash" \
-    '.hooks.PreToolUse == [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/checkout-guard.sh", "timeout": 10}]}]'
-if chezmoi --source="$ROOT" --destination="$TMP/home" --config="$TMP/chezmoi.toml" --no-tty managed |
-    grep -qx '.claude/hooks/checkout-guard.sh'; then
-    pass "settings: the hook it names is deployed there"
-else
-    fail "settings: the hook it names is deployed there"
-fi
+check "settings: the checkout and herdr guards run before Bash" \
+    '.hooks.PreToolUse == [{"matcher": "Bash", "hooks": [
+      {"type": "command", "command": "~/.claude/hooks/checkout-guard.sh", "timeout": 10},
+      {"type": "command", "command": "~/.claude/hooks/herdr-guard.sh", "timeout": 10}]}]'
+managed=$(chezmoi --source="$ROOT" --destination="$TMP/home" --config="$TMP/chezmoi.toml" --no-tty managed)
+for h in checkout-guard herdr-guard; do
+    if grep -qx ".claude/hooks/$h.sh" <<<"$managed"; then
+        pass "settings: $h.sh is deployed there"
+    else
+        fail "settings: $h.sh is deployed there"
+    fi
+done
 
 # --- checkout guard ------------------------------------------------------------
 repo() {
@@ -84,6 +88,61 @@ expect 0 "$TMP/wt" "git rebase main"
 expect 0 "$TMP/plain" "git -C $TMP_SCRATCH/scratch commit -m x"
 expect 0 "$TMP/plain" "git switch topic"
 expect 0 "$M" ""
+
+# --- herdr guard ---------------------------------------------------------------
+HHOOK="$TMP/herdr-guard.sh"
+install -m 755 "$ROOT/dot_claude/hooks/executable_herdr-guard.sh" "$HHOOK"
+repo "$TMP/two"
+repo "$TMP/other"
+repo "$TMP/none"
+# A fake herdr that reports these workspaces:
+#   wS   the session's workspace, of $M
+#   wT   the workspace of a worktree of $M
+#   wA, wB  two workspaces of $TMP/two, known by the directory of their first pane
+#   wO   the one workspace of $TMP/other
+mkdir -p "$TMP/bin"
+jq -n --arg m "$M" --arg o "$TMP/other" '{result: {workspaces: [
+    {workspace_id: "wS", worktree: {repo_root: $m, is_linked_worktree: false}},
+    {workspace_id: "wT", worktree: {repo_root: $m, is_linked_worktree: true}},
+    {workspace_id: "wA"}, {workspace_id: "wB"},
+    {workspace_id: "wO", worktree: {repo_root: $o, is_linked_worktree: false}}]}}' >"$TMP/workspaces.json"
+jq -n --arg t "$TMP/two" '{result: {panes: [{workspace_id: "wA", cwd: $t}, {workspace_id: "wB", cwd: $t}]}}' >"$TMP/panes.json"
+cat >"$TMP/bin/herdr" <<EOF
+#!/bin/sh
+case "\$1 \$2" in
+"workspace list") cat "$TMP/workspaces.json" ;;
+"pane list") cat "$TMP/panes.json" ;;
+*) exit 1 ;;
+esac
+EOF
+chmod 755 "$TMP/bin/herdr"
+
+# hexpect <0|2|ask> <command> [env]: run the herdr guard inside herdr, as session wS.
+hexpect() {
+    local want=$1 cmd=$2 env=${3:-HERDR_ENV=1} out got
+    # Pass the input from a file: outside herdr the hook exits before reading it.
+    jq -n --arg c "$cmd" '{tool_name: "Bash", tool_input: {command: $c}}' >"$TMP/input.json"
+    set +e
+    out=$(env PATH="$TMP/bin:$PATH" HERDR_WORKSPACE_ID=wS "$env" timeout 10 "$HHOOK" <"$TMP/input.json" 2>/dev/null)
+    got=$?
+    set -e
+    [ "$got" = 0 ] && jq -e '.hookSpecificOutput.permissionDecision == "ask"' <<<"$out" >/dev/null 2>&1 && got=ask
+    if [ "$got" = "$want" ]; then pass "herdr: [$got] $cmd"; else fail "herdr: [$got, want $want] $cmd"; fi
+}
+hexpect 2 "git -C $M worktree add ../x"
+hexpect 0 "git -C $M worktree add ../x" HERDR_ENV=0
+hexpect 2 "herdr workspace create --label x"
+hexpect ask "herdr workspace create --cwd $TMP/other --label x"
+hexpect 0 "herdr workspace create --cwd $TMP/plain --label x"
+hexpect 0 "herdr worktree create --workspace \$HERDR_WORKSPACE_ID --branch b --no-focus"
+hexpect 0 "herdr worktree create --workspace wO --branch b --no-focus"
+hexpect 2 "herdr worktree create --workspace wT --branch b --no-focus"
+hexpect ask "herdr worktree create --workspace wA --branch b --no-focus"
+hexpect 2 "herdr worktree create --workspace wX --branch b --no-focus"
+hexpect 2 "herdr worktree create --branch b --no-focus"
+hexpect 2 "herdr worktree create --cwd $TMP/other --branch b --no-focus"
+hexpect 0 "herdr worktree create --cwd $TMP/none --branch b --no-focus"
+hexpect 0 "herdr worktree remove --workspace wT"
 
 echo
 if [ "$fails" -gt 0 ]; then
