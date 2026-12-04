@@ -31,7 +31,10 @@ check() {
     if jq -e "$filter" <<<"$settings" >/dev/null; then pass "$name"; else fail "$name"; fi
 }
 check "settings: keys Claude Code wrote are kept" \
-    '.theme == "dark" and .hooks.Stop == [] and .permissions.allow == ["Bash(ls:*)"]'
+    '.theme == "dark" and .hooks.Stop == [] and (.permissions.allow | index("Bash(ls:*)")) != null'
+check "settings: removing a herdr worktree is allowed once, but --force asks" \
+    '(.permissions.allow | map(select(. == "Bash(herdr worktree remove:*)")) | length == 1)
+      and (.permissions.ask | index("Bash(herdr worktree remove*--force*)")) != null'
 check "settings: push, clean, reset --hard, branch -D and sudo are denied" \
     '[.permissions.deny[] | select(IN("Bash(git push:*)", "Bash(git -C * push*)", "Bash(git clean:*)",
       "Bash(git reset --hard:*)", "Bash(git branch -D:*)", "Bash(sudo:*)"))] | length == 6'

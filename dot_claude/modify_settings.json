@@ -9,6 +9,10 @@
   - permissions.deny / permissions.ask: guards that hold in every repository.
     Pushes, merges, lost work and sudo are left to the person. Each git rule
     also has a form with git -C, since Claude passes the directory that way
+  - permissions.allow: removing a herdr worktree after the work is done. herdr
+    refuses a worktree with modified or untracked files unless --force is
+    given, so --force asks. The entries are added to the allow list Claude
+    Code keeps there
   - hooks.PreToolUse: ~/.claude/hooks/checkout-guard.sh stops git commands that
     change the state of a main checkout (work happens in herdr worktrees)
 */ -}}
@@ -27,7 +31,9 @@
       "Bash(git reset:*)" "Bash(git -C * reset*)"
       "Bash(git worktree remove:*)" "Bash(git -C * worktree remove*)"
       "Bash(git branch -d:*)" "Bash(git -C * branch -d*)"
+      "Bash(herdr worktree remove*--force*)"
       "Bash(rm:*)" -}}
+{{- $allow := list "Bash(herdr worktree remove:*)" -}}
 {{- $checkoutGuard := dict "matcher" "Bash" "hooks" (list (dict "type" "command" "command" "~/.claude/hooks/checkout-guard.sh" "timeout" 10)) -}}
 {{- $settings := dict -}}
 {{- if .chezmoi.stdin -}}
@@ -38,5 +44,6 @@
 {{- $settings = setValueAtPath "hooks.UserPromptSubmit" (list (dict "hooks" (list (dict "type" "command" "command" $replyLang)))) $settings -}}
 {{- $settings = setValueAtPath "permissions.deny" $deny $settings -}}
 {{- $settings = setValueAtPath "permissions.ask" $ask $settings -}}
+{{- $settings = setValueAtPath "permissions.allow" (concat (dig "permissions" "allow" (list) $settings) $allow | uniq) $settings -}}
 {{- $settings = setValueAtPath "hooks.PreToolUse" (list $checkoutGuard) $settings -}}
 {{ toPrettyJson $settings }}
