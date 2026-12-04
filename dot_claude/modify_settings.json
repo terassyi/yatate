@@ -12,6 +12,8 @@
   - permissions.allow: operations that cannot lose work, so Claude runs them
     without a prompt. The entries are added to the allow list Claude Code
     keeps there
+    - git fetch: it only updates the remote-tracking branches
+    - git branch -d: git refuses a branch that is not merged (-D is denied)
     - herdr worktree remove: herdr refuses a worktree with modified or
       untracked files unless --force is given, so --force asks
     - reading herdr workspaces and creating herdr worktrees: herdr-guard.sh
@@ -35,10 +37,11 @@
       "Bash(git stash:*)" "Bash(git -C * stash*)"
       "Bash(git reset:*)" "Bash(git -C * reset*)"
       "Bash(git worktree remove:*)" "Bash(git -C * worktree remove*)"
-      "Bash(git branch -d:*)" "Bash(git -C * branch -d*)"
       "Bash(herdr worktree remove*--force*)"
       "Bash(rm:*)" -}}
 {{- $allow := list
+      "Bash(git fetch:*)" "Bash(git -C * fetch*)"
+      "Bash(git branch -d:*)" "Bash(git -C * branch -d*)"
       "Bash(herdr worktree remove:*)"
       "Bash(herdr worktree create:*)" "Bash(herdr worktree list:*)"
       "Bash(herdr workspace list:*)" "Bash(herdr workspace get:*)" -}}

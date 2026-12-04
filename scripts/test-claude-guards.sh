@@ -35,6 +35,10 @@ check "settings: keys Claude Code wrote are kept" \
 check "settings: removing a herdr worktree is allowed once, but --force asks" \
     '(.permissions.allow | map(select(. == "Bash(herdr worktree remove:*)")) | length == 1)
       and (.permissions.ask | index("Bash(herdr worktree remove*--force*)")) != null'
+check "settings: fetch and branch -d are allowed, not asked" \
+    '([.permissions.allow[] | select(IN("Bash(git fetch:*)", "Bash(git -C * fetch*)",
+      "Bash(git branch -d:*)", "Bash(git -C * branch -d*)"))] | length == 4)
+      and ([.permissions.ask[] | select(test("fetch|branch -d"))] | length == 0)'
 check "settings: push, clean, reset --hard, branch -D and sudo are denied" \
     '[.permissions.deny[] | select(IN("Bash(git push:*)", "Bash(git -C * push*)", "Bash(git clean:*)",
       "Bash(git reset --hard:*)", "Bash(git branch -D:*)", "Bash(sudo:*)"))] | length == 6'
