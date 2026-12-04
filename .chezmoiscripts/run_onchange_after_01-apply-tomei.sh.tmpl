@@ -49,8 +49,13 @@ else
     # resolving packages. tomei pins the registry ref in its state at first
     # `tomei init` and never re-syncs it on its own, so a machine whose state
     # predates a newly-added registry package (e.g. herdrdev/herdr) fails
-    # with "package not found" until synced. Tool versions stay pinned, so this
-    # only advances resolution metadata, not the installed tool versions.
+    # with "package not found" until synced.
+    # --sync also re-resolves tools declared with version "latest" (exact pins
+    # stay as they are). Since tomei v0.3.0, a latest tool built by a floating
+    # runtime (e.g. cargo-binstall on rust "stable") is held back with a notice
+    # instead of being rebuilt against the old toolchain, and a failed refresh
+    # of an installed tool keeps the previous version without failing the run.
+    # Runtimes themselves are only updated with --update-runtimes/--update-all.
     if ! tomei apply --sync --yes ${TOMEI_APPLY_FLAGS} "$TOMEI_DIR"; then
         echo "ERROR: tomei apply failed"
         echo "==> Failed resources:"
