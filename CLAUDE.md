@@ -1,7 +1,6 @@
-# Terakoya
+# yatate
 
-開発環境・インフラ構成管理リポジトリ。
-tomei + chezmoi による yatate 管理、NixOS システム設定、Kubernetes 関連のコンテナ・マニフェストを管理する。
+chezmoi + tomei で開発環境（dotfiles とツール）を管理するリポジトリ。
 
 ## 基本理念
 
@@ -11,19 +10,17 @@ tomei + chezmoi による yatate 管理、NixOS システム設定、Kubernetes 
 
 ## ディレクトリ構成
 
-- `nix/src/` - Nix Flake 本体（flake.nix）。home-manager, NixOS, nix-darwin の設定
-  - `home/` - home-manager 設定（common, darwin, linux の各ホスト別）
-  - `hosts/` - NixOS ホスト設定
-  - `overlays/` - Nixpkgs オーバーレイ
-- `containers/` - Docker コンテナ定義（terakoya, test-server, bpf-utils）
-- `kindcluster/` - Kind クラスタのテスト設定
-- `manifest/` - Kubernetes マニフェスト
+- `dot_config/` - `~/.config` に置く設定
+  - `tomei/` - tomei CUE マニフェスト（ツール定義）
+  - `fish/` - fish shell 設定テンプレート
+- `dot_claude/` - `~/.claude` に置く Claude Code の設定（settings.json の一部、hooks、rules）
+- `dot_local/`, `dot_ssh/`, `dot_bashrc` - `~/.local`, `~/.ssh`, `~/.bashrc` に置くもの
+- `.chezmoiscripts/` - chezmoi apply で実行するスクリプト（tomei のインストールと apply など）
+- `scripts/` - テストと補助のスクリプト
+- `testdata/` - テスト用 age 鍵の公開鍵
 - `.github/` - GitHub Actions ワークフロー・Dependabot 設定
-- `yatate/` - chezmoi + tomei による yatate 管理
-  - `Dockerfile` - テスト用 Ubuntu コンテナ（chezmoi + tomei 入り）
-  - `Makefile` - ローカル開発: build, run, test, shell, clean, install
-  - `dot_config/tomei/` - tomei CUE マニフェスト（ツール定義）
-  - `dot_config/fish/` - fish shell 設定テンプレート
+- `Dockerfile` - テスト用 Ubuntu コンテナ（chezmoi 入り）
+- `Makefile` - ローカル開発: build, run, test, test-encrypt, shell, clean, install, install-full, update
 
 ## ワークフロー
 
@@ -33,35 +30,20 @@ tomei + chezmoi による yatate 管理、NixOS システム設定、Kubernetes 
 
 ## コードスタイル
 
-- Nix: `nixfmt` でフォーマット
-- Nix / JSON / YAML: インデント 2 スペース
-- 言語: Nix, Go, Rust, Fish shell, YAML
+- JSON / YAML: インデント 2 スペース
+- 言語: CUE, Fish shell, Bash, Lua, YAML
 
 ## よく使うコマンド
 
 ```sh
-# home-manager の適用（nix/src/ ディレクトリで実行）
-home-manager switch --flake .#<user>@<host>
-
-# NixOS の適用
-sudo nixos-rebuild switch --flake .#<host>
-
-# Nix Flake の更新
-nix flake update
-
-# justfile のレシピ（nix/ ディレクトリ）
-just docker    # Docker イメージビルド
-just run       # 開発コンテナ起動
-
 # tomei: 手動デバッグ時のみ。通常の bootstrap (`make install` / `make install-full`)
-# では chezmoi スクリプトが darwin で自動的に --system を付けるため不要
+# では scripts/tomei-apply.sh が --system を付ける（macOS の CI だけは付けない）ため不要
 tomei plan --system .
 tomei apply --system .
 ```
 
 ## CI/CD
 
-- `container.yaml`: `containers/` 配下の変更時のみコンテナをビルド・プッシュ（ghcr.io）
 - `yatate.yml`: validate（すべての変更で走る）
 - `test.yml`: test（matrix: container/native × arch）。`dot_claude/`・`.claude/`・`docs/`・`*.md`・validate だけが使うテストスクリプトのみの変更では走らない
 - Dependabot: GitHub Actions の自動更新（週次、PR 集約）
@@ -69,10 +51,10 @@ tomei apply --system .
 ## yatate テスト
 
 ```sh
-# yatate/ ディレクトリで実行
-make build    # テスト用 Docker イメージをビルド
-make test     # chezmoi init/diff + tomei validate をコンテナ内で実行
-make shell    # デバッグ用にコンテナへ入る
-make run      # fish シェルでコンテナ起動
-make clean    # イメージ削除
+make build         # テスト用 Docker イメージをビルド
+make test          # コンテナ内で chezmoi apply し、置かれたファイルとツールを確かめる
+make test-encrypt  # 上に加え、暗号化ファイルの復号まで確かめる
+make shell         # デバッグ用にコンテナへ入る
+make run           # fish シェルでコンテナ起動
+make clean         # イメージ削除
 ```
