@@ -1,7 +1,7 @@
 IMAGE := yatate
 YATATE_DIR := $(shell pwd)
 
-.PHONY: build run test test-encrypt shell clean install install-full
+.PHONY: build run test test-encrypt shell clean install install-full update
 
 build:
 	docker build -t $(IMAGE) .
@@ -40,3 +40,10 @@ install:
 
 install-full:
 	chezmoi init --apply --source=$(YATATE_DIR)
+
+# Update runtimes and tools with non-exact versions (latest, stable, majors).
+# The chezmoi script runs tomei only when the manifests change, so call the
+# apply script directly after chezmoi has placed the manifests.
+update:
+	chezmoi init --apply --source=$(YATATE_DIR) --exclude=encrypted
+	$(YATATE_DIR)/scripts/tomei-apply.sh --update-all
