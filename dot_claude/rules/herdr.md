@@ -22,6 +22,7 @@ herdr（ターミナルのワークスペース管理）の中で動いている
 
 - ワークスペースは、頼まれたときに `herdr workspace create --cwd <ディレクトリ> --label <短い名前>` で作る。作ったら報告する
 - 自分で作ったもの以外のワークスペース・worktree は閉じない・消さない
+- 新しいペインで claude のセッションを起動するときは、同じワークスペースに、人が使うシェルのタブも開く: `herdr tab create --workspace <ID> --cwd <そのディレクトリ> --label shell --no-focus`
 
 ## hook
 
