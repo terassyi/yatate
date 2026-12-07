@@ -43,7 +43,9 @@ zigRuntime: {
 			url: "https://ziglang.org/download/{{.Version}}/zig-\(_zigArch)-\(_zigOS)-{{.Version}}.tar.xz"
 		}
 		binaries: ["zig"]
-		binDir: "~/.local/share/tomei/runtimes/zig/{{.Version}}"
+		// binDir is where tomei links the binaries; it is not templated (only
+		// ~ is expanded), so it must not depend on the version.
+		binDir: "~/.local/bin"
 	}
 }
 
