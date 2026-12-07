@@ -62,7 +62,8 @@ tomei apply --system .
 ## CI/CD
 
 - `container.yaml`: `containers/` 配下の変更時のみコンテナをビルド・プッシュ（ghcr.io）
-- `yatate.yml`: `yatate/` 配下の変更時に validate → test（matrix: container/native × arch）
+- `yatate.yml`: validate（すべての変更で走る）
+- `test.yml`: test（matrix: container/native × arch）。`dot_claude/`・`.claude/`・`docs/`・`*.md`・validate だけが使うテストスクリプトのみの変更では走らない
 - Dependabot: GitHub Actions の自動更新（週次、PR 集約）
 
 ## yatate テスト

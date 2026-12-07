@@ -172,10 +172,8 @@ make clean          # イメージ削除
 
 ## CI
 
-`.github/workflows/yatate.yml` で `yatate/` 配下の変更時に自動テストが走る。
-
-- **validate**: chezmoi テンプレート検証、tomei マニフェスト検証、fish 構文チェック
-- **test**: container モード + native モードのマトリックス（linux/amd64, linux/arm64, macOS/arm64）。GitHub Actions シークレット `AGE_TEST_SECRET_KEY` 経由で暗号化ファイルの復号 E2E テストを含む
+- **validate**（`.github/workflows/yatate.yml`）: chezmoi テンプレート検証、tomei マニフェスト検証、fish 構文チェック、gh shim と Claude Code の守りのテスト。すべての変更で走る
+- **test**（`.github/workflows/test.yml`）: 全ツールをインストールするため重い。`dot_claude/`・`.claude/`・`docs/`・`*.md`・validate だけが使うテストスクリプトのみの変更では走らない。container モード + native モードのマトリックス（linux/amd64, linux/arm64, macOS/arm64）。GitHub Actions シークレット `AGE_TEST_SECRET_KEY` 経由で暗号化ファイルの復号 E2E テストを含む
 
 ## tomei マニフェスト
 
