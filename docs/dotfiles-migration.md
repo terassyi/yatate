@@ -289,7 +289,7 @@ ttyd --version
 which rust-analyzer   # ~/.cargo/bin/rust-analyzer
 ```
 
-**Rollback**: `brew uninstall <pkg>`。HM 版が `~/.nix-profile/bin/` に残るため復旧可能。
+**Rollback**: `brew uninstall <pkg>`。HM で入れたものが `~/.nix-profile/bin/` に残るため復旧可能。
 
 #### Step D: login shell を brew fish に切り替え（darwin2）
 
@@ -348,7 +348,7 @@ fish -c "functions"                # 関数 autoload
 
 #### Step I: Neovim 状態ディレクトリクリーンアップ
 
-HM 版プラグインが `/nix/store/...` 参照を持つため。
+HM で入れたプラグインが `/nix/store/...` 参照を持つため。
 
 ```sh
 rm -rf ~/.local/share/nvim ~/.local/state/nvim ~/.cache/nvim
@@ -387,7 +387,7 @@ nix store gc
 
 - **login shell 順序**: Step D（chsh）を Step G（HM 削除）より先に。順序を逆にすると fish バイナリ喪失と同時にターミナルが起動できなくなる
 - **nvim プラグイン**: Step I を忘れると `/nix/store` を指す古い参照で lazy.nvim が失敗
-- **gcloud components**: brew 版はユーザー側で `gcloud components install kubectl` 等の再インストールが必要になるケースあり
+- **gcloud components**: brew で入れたものはユーザー側で `gcloud components install kubectl` 等の再インストールが必要になるケースあり
 - **Docker daemon**: HM の `docker` は CLI のみ。daemon は Docker Desktop が同梱するため Step H 以降を使う
 - **SSH 署名**: Step E で git config 置換直後、`git commit -S` が通ることを確認
 

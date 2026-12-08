@@ -128,7 +128,7 @@ darwin では chezmoi スクリプトが `tomei apply --system` を呼び、Home
 privileged リソースを扱うため sudo が内部でプロンプトされる（必要時のみ）。
 
 `make install` で tomei が走るのは、マニフェストが変わったときだけで、runtime
-（rust の stable など）は上がらない。版を固定していない runtime とツールを最新に
+（rust の stable など）は上がらない。バージョンを固定していない runtime とツールを最新に
 上げるときは `make update` を使う（`tomei apply --update-all`）。
 
 ### Phase 2: age 鍵取得＋暗号化ファイル展開
