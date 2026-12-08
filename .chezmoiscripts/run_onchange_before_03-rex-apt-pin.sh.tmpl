@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+{{ if and .is_linux (ne .profile "work") -}}
+# Pin the apt package "rex" to Superlogical's repository, so that apt installs
+# Rex and never the unrelated Perl package (R)?ex from Ubuntu's universe.
+# Same condition as dot_config/tomei/rex.cue.tmpl, which declares the package.
+#
+# Why this is a chezmoi script and not part of the tomei manifest: tomei's apt
+# backend has no way to set apt preferences. Without this pin, apt picks the
+# higher version, and (R)?ex 1.16.x is higher than Rex 1.0.x.
+#
+# Why "before": tomei installs rex in run_onchange_after_01-apply-tomei. The
+# pin must already be in place then, or the first install takes (R)?ex.
+#
+# The content follows Superlogical's rex.sources (and install.sh):
+#   - The first record prefers Rex. Its priority must be above 1000, so that
+#     apt also replaces an (R)?ex that is already installed.
+#   - The second record forbids every other rex. Without it,
+#     unattended-upgrades replaces Rex with (R)?ex a few days later, because it
+#     ignores the first record.
+#   - Keep this order: apt uses the first record that matches a version, and
+#     the second record matches every version.
+# https://pkgs.superlogical.com/rex/rex.sources
+#
+# Mode 0644 through `install`, not `sudo tee`: apt reads the file as the
+# unprivileged _apt user, and `tee` would follow a strict umask (e.g. 077).
+#
+# Idempotent: skip when the file already has this content. chezmoi re-runs the
+# script only when the script itself changes.
+
+PIN_FILE=/etc/apt/preferences.d/rex
+PIN_CONTENT='Package: rex
+Pin: origin pkgs.superlogical.com
+Pin-Priority: 1001
+
+Package: rex
+Pin: release *
+Pin-Priority: -1'
+
+if [ -f "$PIN_FILE" ] && [ "$(cat "$PIN_FILE")" = "$PIN_CONTENT" ]; then
+    echo "$PIN_FILE is up to date"
+else
+    echo "Writing $PIN_FILE (pin rex to pkgs.superlogical.com)..."
+    printf '%s\n' "$PIN_CONTENT" | sudo install -D -m 0644 /dev/stdin "$PIN_FILE"
+fi
+{{ end -}}
