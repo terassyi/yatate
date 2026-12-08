@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+{{ if and .is_linux (eq .profile "personal") -}}
+# Start a personal Rex server for this account at boot, and keep it running
+# while the account is logged out. This is the setup that Superlogical's Linux
+# quickstart recommends for one person who connects from their own clients over
+# SSH. https://www.superlogical.com/rex/docs/linux/installation
+#
+# `rex server install` (no sudo) writes rex.socket and rex.service to
+# ~/.config/systemd/user, enables rex.socket, and turns on lingering for the
+# account. It is safe to run again.
+#
+# Why personal only: the test profile also installs the package (to check it in
+# CI), but the CI container has no systemd, so this step cannot run there. The
+# work profile does not install Rex at all.
+#
+# Why run_once and not run_onchange on the version: the package installs the
+# binary at the fixed path /usr/bin/rex, and the user unit runs that path, so
+# an apt upgrade needs no re-run. (A tarball in a versioned tomei directory
+# would.) Restart the server after an upgrade to use the new binary:
+#   systemctl --user restart rex.service   (this ends every session)
+#
+# Ordered after run_onchange_after_01-apply-tomei (01 < 94), so the rex package
+# is already installed.
+if ! command -v rex >/dev/null 2>&1; then
+    echo "WARN: rex not found (the rex package is not installed); skipping rex server install"
+elif ! systemctl --user show-environment >/dev/null 2>&1; then
+    # No systemd user manager (no systemd, or no login session). Without it,
+    # the first rex command starts a server that runs until the machine
+    # restarts, so Rex still works, just not at boot.
+    echo "WARN: systemd user manager not available; skipping rex server install"
+else
+    echo "Installing the personal Rex server (rex server install)..."
+    rex server install
+fi
+{{ end -}}

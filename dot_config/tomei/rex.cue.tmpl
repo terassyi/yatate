@@ -1,0 +1,71 @@
+package tomei
+{{ if and .is_linux (ne .profile "work") }}
+// Rex (Superlogical): a terminal multiplexer. On Linux, Rex runs only as a
+// server (with the rex CLI in the same binary); the Linux GUI client does not
+// exist yet. Clients (Rex for Mac, iOS) reach this host over SSH.
+// https://www.superlogical.com/rex/docs/linux/installation
+//
+// Scope: personal Linux machines. The test profile renders it too, so that CI
+// checks the install (scripts/test-tools.sh). The work profile renders an
+// empty file.
+//
+// Why the apt package, not the --tarball binary:
+//   - The package is the official route. It installs /usr/bin/rex, the
+//     xterm-rex terminfo and /etc/ssh/ssh_config.d/50-rex.conf for every
+//     account, so nothing writes to ~/.ssh/config (which chezmoi manages).
+//   - /usr/bin/rex is a fixed path. The user unit that `rex server install`
+//     writes runs the current binary, so a versioned tomei path would need a
+//     re-run of `rex server install` after every update.
+//   - apt updates it. Like docker and gcloud (linux-tools.cue), it is not version-pinned
+//     and the 7-day release-age rule does not apply.
+//
+// The (R)?ex trap: Ubuntu's universe ships an unrelated Perl package also
+// named rex, with a higher version (1.16.x) than Rex (1.0.x). With equal apt
+// priorities, apt picks the higher version, so `apt-get install rex` would
+// install the Perl package. tomei cannot pin (SystemPackageRepository has no
+// preferences field), so run_onchange_before_03-rex-apt-pin writes
+// /etc/apt/preferences.d/rex before tomei runs. scripts/test-tools.sh fails
+// if the wrong rex is installed.
+
+// rexRepo: the Rex apt repository. tomei verifies the key against keyHash,
+// dearmors it to /usr/share/keyrings/rex.gpg and writes a signed-by source.
+// Suite is a release channel (stable / preview / snapshot), not an Ubuntu
+// codename, so it does not change with the OS release.
+// keyUrl is rex.asc, not rex-archive-keyring.gpg (the binary key used by the
+// official rex.sources): tomei accepts only an ASCII-armored key. Both files
+// hold the same key (`gpg --dearmor < rex.asc` equals the .gpg file).
+// If Superlogical rotates the key, re-derive keyHash:
+//   curl -fsSL https://pkgs.superlogical.com/rex/keys/rex.asc | sha256sum
+rexRepo: {
+	apiVersion: "tomei.terassyi.net/v1beta1"
+	kind:       "SystemPackageRepository"
+	metadata: name: "rex"
+	spec: {
+		installerRef: "apt"
+		apt: {
+			url:     "https://pkgs.superlogical.com/rex/apt"
+			keyUrl:  "https://pkgs.superlogical.com/rex/keys/rex.asc"
+			keyHash: "sha256:5997346176b2d32286286e79e3a86923c598b3a7d5a2831a132e49a08ee03e84"
+			suite:   "stable"
+			components: ["main"]
+		}
+	}
+}
+
+// rex: the server and CLI. repositoryRef orders the repository (and its
+// apt-get update) before this install. Its Depends (libc6, libpam0g) are in a
+// stock Ubuntu, so no other apt package is needed. The package ships
+// rex.service / rex-login-server.service and their sockets, all disabled;
+// they are for a shared server and are not used here. The personal server is
+// set up per account by run_once_after_94-rex-server instead.
+rex: {
+	apiVersion: "tomei.terassyi.net/v1beta1"
+	kind:       "SystemPackage"
+	metadata: name: "rex"
+	spec: {
+		installerRef:  "apt"
+		repositoryRef: "rex"
+		package:       "rex"
+	}
+}
+{{ end -}}

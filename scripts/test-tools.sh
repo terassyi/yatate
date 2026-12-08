@@ -198,6 +198,37 @@ if [ "$runtime_count" -gt 0 ]; then
     done
 fi
 
+# --- Check Rex (Superlogical) ---
+# Rex is an apt SystemPackage, so the Tool loop above does not check it.
+# The real risk is not a missing binary but the wrong one: Ubuntu's archive has
+# an unrelated Perl package also named rex ((R)?ex) with a higher version. If
+# the apt pin (run_onchange_before_03-rex-apt-pin) is missing or loses, apt
+# installs that package and `command -v rex` still succeeds. So check both what
+# the binary says it is and where apt took the package from.
+# Run only when the manifest declares rex (rex.cue.tmpl renders it on linux
+# outside the work profile), so other hosts skip this check.
+if echo "$plan_json" | jq -e '.resources[] | select(.kind == "SystemPackage" and .name == "rex")' >/dev/null; then
+    echo "==> Checking Rex (Superlogical, not the Perl (R)?ex)"
+    # Rex prints "rex <version>" first. (R)?ex prints "(R)?ex <version>".
+    if rex_version=$(rex version 2>&1) && echo "$rex_version" | head -1 | grep -qE '^rex [0-9]'; then
+        echo "  OK: $(echo "$rex_version" | head -1)"
+    else
+        echo "FAIL: rex is missing or is not Superlogical Rex"
+        echo "      got: $(echo "${rex_version:-}" | head -1)"
+        FAIL=$((FAIL + 1))
+    fi
+    # The installed version must come from the Rex repository. In the version
+    # table, the lines after the " *** " (installed) line name its sources
+    # (the repository, then /var/lib/dpkg/status).
+    if apt-cache policy rex 2>/dev/null | grep -A2 '^ \*\*\* ' | grep -q 'pkgs.superlogical.com/rex/apt'; then
+        echo "  OK: installed rex comes from pkgs.superlogical.com"
+    else
+        echo "FAIL: installed rex does not come from pkgs.superlogical.com"
+        apt-cache policy rex 2>&1 | sed 's/^/      /'
+        FAIL=$((FAIL + 1))
+    fi
+fi
+
 # --- Summary ---
 echo ""
 echo "==> Tool check summary: ${tool_count} tools, $FAIL failures, $WARN warnings"
