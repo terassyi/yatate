@@ -7,9 +7,12 @@ on:
     paths-ignore: &light
       - "dot_claude/**"
       - ".claude/**"
+      - "dot_gemini/**"
+      - ".agents/**"
       - "docs/**"
       - "**.md"
       - "scripts/test-claude-guards.sh"
+      - "scripts/test-agy-guards.sh"
       - "scripts/test-gh-shim.sh"
   push:
     branches:

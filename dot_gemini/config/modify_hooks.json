@@ -1,0 +1,22 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /*
+  Manage the checkout-guard and herdr-guard hooks in ~/.gemini/config/hooks.json.
+  Any other top-level hook entries configured via /hooks or manually are kept as-is.
+  - checkout-guard: stops git commands that change the state of a main checkout
+  - herdr-guard: enforces the herdr rules in ~/.claude/rules/herdr.md
+  Both scripts live under ~/.claude/hooks/ and speak both Claude Code and agy
+  PreToolUse JSON contracts.
+*/ -}}
+{{- $checkoutGuard := dict "PreToolUse" (list (dict
+      "matcher" "run_command"
+      "hooks" (list (dict "type" "command" "command" "~/.claude/hooks/checkout-guard.sh" "timeout" 10)))) -}}
+{{- $herdrGuard := dict "PreToolUse" (list (dict
+      "matcher" "run_command"
+      "hooks" (list (dict "type" "command" "command" "~/.claude/hooks/herdr-guard.sh" "timeout" 10)))) -}}
+{{- $hooks := dict -}}
+{{- if .chezmoi.stdin -}}
+{{-   $hooks = fromJson .chezmoi.stdin -}}
+{{- end -}}
+{{- $_ := set $hooks "checkout-guard" $checkoutGuard -}}
+{{- $_ := set $hooks "herdr-guard" $herdrGuard -}}
+{{ toPrettyJson $hooks }}
