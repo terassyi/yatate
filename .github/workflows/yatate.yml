@@ -33,3 +33,5 @@ jobs:
         run: bash scripts/test-gh-shim.sh
       - name: Test Claude Code guards
         run: bash scripts/test-claude-guards.sh
+      - name: Test Antigravity CLI guards
+        run: bash scripts/test-agy-guards.sh

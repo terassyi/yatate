@@ -1,13 +1,37 @@
 #!/usr/bin/env bash
-# PreToolUse (Bash) hook for Claude Code: stop git commands that change the state of a main
-# checkout (one that is not a linked worktree). Work on a branch happens in a herdr worktree,
-# so the main checkouts stay as the person left them. Repositories under /tmp (scratch and
-# test repositories) are not guarded.
+# PreToolUse (Bash / run_command) hook for Claude Code and Antigravity CLI (agy):
+# stop git commands that change the state of a main checkout (one that is not a linked
+# worktree). Work on a branch happens in a herdr worktree, so the main checkouts stay
+# as the person left them. Repositories under /tmp (scratch and test repositories) are
+# not guarded.
 set -u
 input=$(cat)
-cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
+is_agy=0
+if jq -e '.toolCall != null' <<<"$input" >/dev/null 2>&1; then
+  is_agy=1
+  cmd=$(jq -r '.toolCall.args.CommandLine // empty' <<<"$input")
+else
+  cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
+fi
 cwd=$(jq -r '.cwd // empty' <<<"$input")
-[ -n "$cmd" ] || exit 0
+
+allow() {
+  if [ "$is_agy" = 1 ]; then
+    echo '{"decision":"allow"}'
+  fi
+  exit 0
+}
+
+deny() {
+  if [ "$is_agy" = 1 ]; then
+    jq -n --arg r "$1" '{decision: "deny", reason: $r}'
+    exit 0
+  fi
+  echo "$1" >&2
+  exit 2
+}
+
+[ -n "$cmd" ] || allow
 
 # Subcommands that change the state. stash is allowed with list and show.
 changing='switch|checkout|commit|rebase|reset|merge|pull|cherry-pick|revert|stash|restore|am|clean'
@@ -55,8 +79,7 @@ while [[ $rest =~ $re ]]; do
   [ "${#d[@]}" = 2 ] || continue
   [[ ${d[1]} == /tmp/* ]] && continue
   if [ "${d[0]}" = "${d[1]}" ]; then
-    echo "checkout-guard: ${dir} is a main checkout. Do not change its state with git ${sub}; work in a herdr worktree instead." >&2
-    exit 2
+    deny "checkout-guard: ${dir} is a main checkout. Do not change its state with git ${sub}; work in a herdr worktree instead."
   fi
 done
-exit 0
+allow
