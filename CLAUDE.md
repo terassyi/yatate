@@ -14,6 +14,8 @@ chezmoi + tomei で開発環境（dotfiles とツール）を管理するリポ�
   - `tomei/` - tomei CUE マニフェスト（ツール定義）
   - `fish/` - fish shell 設定テンプレート
 - `dot_claude/` - `~/.claude` に置く Claude Code の設定（settings.json の一部、hooks、rules）
+- `dot_gemini/` - `~/.gemini` に置く Antigravity CLI (`agy`) の設定（settings.json の一部、hooks.json、rules）
+- `.agents/` - yatate リポジトリ用の Antigravity ワークスペースガード（hooks.json、hooks/）
 - `dot_local/`, `dot_ssh/`, `dot_bashrc` - `~/.local`, `~/.ssh`, `~/.bashrc` に置くもの
 - `.chezmoiscripts/` - chezmoi apply で実行するスクリプト（tomei のインストールと apply など）
 - `scripts/` - テストと補助のスクリプト
@@ -45,7 +47,7 @@ tomei apply --system .
 ## CI/CD
 
 - `yatate.yml`: validate（すべての変更で走る）
-- `test.yml`: test（matrix: container/native × arch）。`dot_claude/`・`.claude/`・`docs/`・`*.md`・validate だけが使うテストスクリプトのみの変更では走らない
+- `test.yml`: test（matrix: container/native × arch）。`dot_claude/`・`.claude/`・`dot_gemini/`・`.agents/`・`docs/`・`*.md`・validate だけが使うテストスクリプトのみの変更では走らない
 - Dependabot: GitHub Actions の自動更新（週次、PR 集約）
 
 ## yatate テスト

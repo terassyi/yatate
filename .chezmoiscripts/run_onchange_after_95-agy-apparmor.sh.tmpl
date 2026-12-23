@@ -1,0 +1,54 @@
+#!/bin/bash
+set -euo pipefail
+{{ if .is_linux -}}
+# Allow Antigravity CLI (agy) to create unprivileged user namespaces on Linux
+# hosts where AppArmor restricts them (Ubuntu 24.04+ / 26.04 sets
+# kernel.apparmor_restrict_unprivileged_userns = 1). Without a profile, agy
+# disables its terminal sandbox and hides Sandbox Mode / auto mode in /config.
+#
+# Follows Ubuntu's standard minimal profile pattern (/etc/apparmor.d/code,
+# /etc/apparmor.d/crun) rather than loosening the host-wide sysctl.
+#
+# Idempotent: skips when agy is not installed, AppArmor is unavailable (e.g.
+# containers), or /etc/apparmor.d/agy already has the expected content.
+
+AGY_BIN="{{ .chezmoi.destDir }}/.local/bin/agy"
+PROFILE_FILE="/etc/apparmor.d/agy"
+
+if [ ! -x "$AGY_BIN" ]; then
+    echo "WARN: $AGY_BIN not found; skipping agy AppArmor profile"
+    exit 0
+fi
+
+if [ ! -d /sys/kernel/security/apparmor ] || ! command -v apparmor_parser >/dev/null 2>&1; then
+    echo "WARN: AppArmor not available; skipping agy AppArmor profile"
+    exit 0
+fi
+
+if [ -f /etc/apparmor.d/abi/5.0 ]; then
+    ABI="5.0"
+elif [ -f /etc/apparmor.d/abi/4.0 ]; then
+    ABI="4.0"
+else
+    echo "WARN: unsupported AppArmor ABI under /etc/apparmor.d/abi; skipping agy AppArmor profile"
+    exit 0
+fi
+
+PROFILE_CONTENT="abi <abi/${ABI}>,
+include <tunables/global>
+
+profile agy ${AGY_BIN} flags=(unconfined) {
+  userns,
+  @{exec_path} mr,
+
+  include if exists <local/agy>
+}"
+
+if [ -f "$PROFILE_FILE" ] && [ "$(cat "$PROFILE_FILE")" = "$PROFILE_CONTENT" ]; then
+    echo "$PROFILE_FILE is up to date"
+else
+    echo "Writing $PROFILE_FILE (allow userns for agy terminal sandbox)..."
+    printf '%s\n' "$PROFILE_CONTENT" | sudo install -D -m 0644 /dev/stdin "$PROFILE_FILE"
+    sudo apparmor_parser -r "$PROFILE_FILE"
+fi
+{{ end -}}

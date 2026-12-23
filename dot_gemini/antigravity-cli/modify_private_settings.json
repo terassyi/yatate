@@ -1,0 +1,49 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /*
+  Manage only the permissions keys of ~/.gemini/antigravity-cli/settings.json.
+  Antigravity CLI also writes to this file (model, colorScheme, trustedWorkspaces, ...),
+  so every other key is kept as it is.
+  Mirrors dot_claude/modify_settings.json using agy's action(target) syntax:
+  - permissions.deny / permissions.ask: guards that hold in every repository.
+    Pushes, merges, lost work and sudo are left to the person. Each git rule
+    also has a regex form with git -C, since agents pass the directory that way.
+  - permissions.allow: operations that cannot lose work, merged into any
+    existing allow list entries agy keeps there.
+    - herdr worktree remove: safe without --force; --force forms are in ask
+      (agy evaluates regex: per whitespace-separated token, so cover 0-3 flags
+      before --force).
+  Hooks live in ~/.gemini/config/hooks.json (agy does not load hooks from settings.json),
+  and the Japanese reply instruction lives in ~/.gemini/config/rules/reply-japanese.md.
+*/ -}}
+{{- $deny := list
+      "command(git push)" "command(regex:git -C .+ push)"
+      "command(git clean)" "command(regex:git -C .+ clean)"
+      "command(git reset --hard)" "command(regex:git -C .+ reset --hard)"
+      "command(git branch -D)" "command(regex:git -C .+ branch -D)"
+      "command(gh pr merge)"
+      "command(sudo)" -}}
+{{- $ask := list
+      "command(git rebase)" "command(regex:git -C .+ rebase)"
+      "command(git cherry-pick)" "command(regex:git -C .+ cherry-pick)"
+      "command(git stash)" "command(regex:git -C .+ stash)"
+      "command(git reset)" "command(regex:git -C .+ reset)"
+      "command(git worktree remove)" "command(regex:git -C .+ worktree remove)"
+      "command(herdr worktree remove --force)"
+      "command(regex:herdr worktree remove .+ --force)"
+      "command(regex:herdr worktree remove .+ .+ --force)"
+      "command(regex:herdr worktree remove .+ .+ .+ --force)"
+      "command(rm)" -}}
+{{- $allow := list
+      "command(git fetch)" "command(regex:git -C .+ fetch)"
+      "command(git branch -d)" "command(regex:git -C .+ branch -d)"
+      "command(herdr worktree remove)"
+      "command(herdr worktree create)" "command(herdr worktree list)"
+      "command(herdr workspace list)" "command(herdr workspace get)" -}}
+{{- $settings := dict -}}
+{{- if .chezmoi.stdin -}}
+{{-   $settings = fromJson .chezmoi.stdin -}}
+{{- end -}}
+{{- $settings = setValueAtPath "permissions.deny" $deny $settings -}}
+{{- $settings = setValueAtPath "permissions.ask" $ask $settings -}}
+{{- $settings = setValueAtPath "permissions.allow" (concat (dig "permissions" "allow" (list) $settings) $allow | uniq) $settings -}}
+{{ toPrettyJson $settings }}
